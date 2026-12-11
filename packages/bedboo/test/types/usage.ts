@@ -89,3 +89,7 @@ const beddApi = (beddBot._client as unknown as { bedd: BeddClientApi }).bedd
 beddApi.ready.then((caps: BeddCaps) => console.log(caps.look === 'present', beddApi.supports('input'), beddApi.link.state))
 beddApi.rpc.call('look', { yaw: 90, pitch: 0 }).then(reply => console.log(reply.ok))
 beddApi.rpc.probe('stack').then((cap: BeddCap) => console.log(cap))
+
+// spawnOnStartGame + transfer event
+const transferBot = createBot({ host: '127.0.0.1', username: 't', spawnOnStartGame: true })
+transferBot.on('transfer', (host: string, port: number, packet) => console.log(host, port, packet.reload_world))

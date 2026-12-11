@@ -96,4 +96,13 @@ describe('game / settings / kick', () => {
     bot3.quit('bye')
     assert.strictEqual(await ended3, 'bye')
   })
+
+  it('transfer: emits transfer (host, port, packet) on server transfer', async () => {
+    const { bot, client } = await createFakeBot()
+    const transfers = []
+    bot.on('transfer', (host, port, packet) => transfers.push([host, port, packet]))
+    const packet = { server_address: 'geo.hivebedrock.network', port: 19133, reload_world: false }
+    client.receive('transfer', packet)
+    assert.deepStrictEqual(transfers, [['geo.hivebedrock.network', 19133, packet]])
+  })
 })
