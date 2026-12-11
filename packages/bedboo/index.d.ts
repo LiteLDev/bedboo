@@ -58,6 +58,12 @@ export interface BotOptions extends Omit<ClientOptions, 'viewDistance' | 'transp
   client?: Client
   brand?: string
   defaultChatPatterns?: boolean
+  /**
+   * Acknowledge player initialization and loading screen immediately on `start_game` instead of
+   * waiting for `play_status` (`player_spawn`). Useful for servers and proxies that wait for
+   * `set_local_player_as_initialized` before sending `player_spawn`.
+   */
+  spawnOnStartGame?: boolean
   respawn?: boolean
 }
 
@@ -101,6 +107,7 @@ export interface BotEvents {
   rain: () => Promise<void> | void
   time: () => Promise<void> | void
   kicked: (reason: string, loggedIn: boolean) => Promise<void> | void
+  transfer: (host: string, port: number, packet: { server_address: string, port: number, reload_world?: boolean }) => Promise<void> | void
   end: (reason: string) => Promise<void> | void
   spawnReset: () => Promise<void> | void
   death: () => Promise<void> | void

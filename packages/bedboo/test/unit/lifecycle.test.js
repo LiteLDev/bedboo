@@ -161,4 +161,26 @@ describe('lifecycle (join, dimension change, respawn hooks)', () => {
     client.receive('change_dimension', { dimension: 2, position: { x: 0.5, y: 64, z: 0.5 }, respawn: false, loading_screen_id: 7 })
     assert.deepStrictEqual(seen, [['game', 'the_end'], ['forcedMove', 'the_end', 0, 'minecraft:the_end']])
   })
+
+  it('spawnOnStartGame: initializes and spawns on start_game without play_status player_spawn', async () => {
+    const { bot, client } = await createFakeBot({ spawnOnStartGame: true })
+    const { joinRecords } = require('./helpers/fake')
+    const records = joinRecords()
+    let spawns = 0
+    let entityAtSpawn
+    bot.on('spawn', () => { spawns++; entityAtSpawn = bot.entity })
+    for (const { name, params } of records) {
+      if (name === 'play_status' && params.status === 'player_spawn') continue
+      client.receive(name, params)
+      if (name === 'start_game') await new Promise(resolve => process.nextTick(resolve))
+    }
+    assert.strictEqual(spawns, 1)
+    assert.strictEqual(bot._bedrock.lifecycle.state, 'spawned')
+    assert.ok(entityAtSpawn, 'bot.entity existed when spawn was emitted')
+    assert.deepStrictEqual(client.sent('set_local_player_as_initialized'), [{ runtime_entity_id: 91n }])
+    assert.deepStrictEqual(client.sent('serverbound_loading_screen').map(p => p.type), [1, 2])
+    const spawnRecord = records.find(r => r.name === 'play_status' && r.params.status === 'player_spawn')
+    client.receive('play_status', spawnRecord.params)
+    assert.strictEqual(spawns, 1, 'a later player_spawn does not emit spawn again')
+  })
 })

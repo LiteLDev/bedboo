@@ -42,6 +42,10 @@ describe('core runtime: client, exports, registry', () => {
       assert.strictEqual(createClient({ username: 'e', version: 'bedrock_1.26.60' }).version, '1.26.60')
       assert.strictEqual(createClient({ username: 'e', version: '1.21.50' }).version, '1.21.50', 'other versions: bedrock-protocol decides')
       assert.strictEqual(createClient({ username: 'd', auth: 'microsoft', offline: true }).offline, true, 'explicit offline wins')
+      const earlySpawn = createClient({ username: 'f', spawnOnStartGame: true })
+      assert.strictEqual(earlySpawn.autoInitPlayer, false)
+      assert.ok(!('spawnOnStartGame' in earlySpawn))
+      assert.strictEqual(createClient({ username: 'g', spawnOnStartGame: true, autoInitPlayer: true }).autoInitPlayer, true, 'explicit autoInitPlayer wins')
     } finally {
       bedrock.createClient = original
     }
