@@ -451,6 +451,16 @@ describe('mineflayer-auto-eat patch (Bedrock)', () => {
     client.receive('completed_using_item', { used_item_id: bot.registry.itemsByName.bread.id, use_method: 'eat' })
     await done
   })
+
+  it('a meal that times out lets go of the food: the bot is not left at eating speed', async () => {
+    const { bot } = await spawned()
+    const { loader } = await import('mineflayer-auto-eat')
+    bot.loadPlugin(loader)
+    bot.inventory.updateSlot(36, item(bot, 'bread'))
+    bot.autoEat.setOpts({ eatingTimeout: 50 })
+    await assert.rejects(bot.autoEat.eat({ food: bot.heldItem }), /timed out/)
+    assert.strictEqual(bot.usingHeldItem, false)
+  })
 })
 
 describe('mineflayer-pvp patch', () => {

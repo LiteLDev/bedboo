@@ -1,5 +1,5 @@
 diff --git a/dist/new.js b/dist/new.js
-index f256b9a440bd95414b26c7595c52d711ffebde02..a37f7e4a2730e13739e39f9987eb6541f6b12c7f 100644
+index f256b9a440bd95414b26c7595c52d711ffebde02..f1789c39016e2b8fbd8b5ede0c7828777e4dc2b0 100644
 --- a/dist/new.js
 +++ b/dist/new.js
 @@ -15,6 +15,10 @@ export class EatUtil extends EventEmitter {
@@ -80,7 +80,7 @@ index f256b9a440bd95414b26c7595c52d711ffebde02..a37f7e4a2730e13739e39f9987eb6541
                  rej(new Error(`Eating timed out with a time of ${timeout} milliseconds!`));
              }, timeout);
          });
-@@ -144,38 +173,55 @@ export class EatUtil extends EventEmitter {
+@@ -144,38 +173,59 @@ export class EatUtil extends EventEmitter {
          if (this._eating)
              throw new Error('Already eating!');
          this._eating = true;
@@ -149,6 +149,10 @@ index f256b9a440bd95414b26c7595c52d711ffebde02..a37f7e4a2730e13739e39f9987eb6541
 -            if (this.opts.strictErrors)
 -                throw error; // expose error to outer environment
 -            else
++            // bedboo patch: the use of a meal that failed (timed out, food gone) ends here, or the bot walks on at eating
++            // speed
++            if (this.bot.usingHeldItem)
++                this.bot.deactivateItem();
 +            // bedboo patch, POLISH-LIB: 'eatFail' is emitted with strictErrors too (upstream threw before emitting it,
 +            // so with the default options no failure event was ever emitted), then the error is thrown as before
 +            if (!this.opts.strictErrors)
@@ -159,7 +163,7 @@ index f256b9a440bd95414b26c7595c52d711ffebde02..a37f7e4a2730e13739e39f9987eb6541
          }
          finally {
              if (opts.equipOldItem && switchedItems && currentItem)
-@@ -186,6 +232,8 @@ export class EatUtil extends EventEmitter {
+@@ -186,6 +236,8 @@ export class EatUtil extends EventEmitter {
          }
      }
      statusCheck = async () => {

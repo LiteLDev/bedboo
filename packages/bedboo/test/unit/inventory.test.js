@@ -609,4 +609,13 @@ describe('inventory: creative and item use', () => {
     client.receive('inventory_content', inventoryContent(bot, { 0: ['bread', 2] }, { firstStackId: 404 }))
     await assert.rejects(bot.consume(), /Food is full/)
   })
+
+  it('consume: a meal the server never finishes ends the use with its error', { timeout: 10000 }, async () => {
+    const { bot, client } = await joined()
+    client.receive('inventory_content', inventoryContent(bot, { 0: ['golden_apple', 2] }, { firstStackId: 400 }))
+    client.clearSent()
+    await assert.rejects(bot.consume())
+    assert.strictEqual(bot.usingHeldItem, false, 'or the bot moves at eating speed from here on')
+    assert.deepStrictEqual(client.sent('inventory_transaction').map(({ transaction }) => transaction.transaction_type), ['item_use', 'item_release'])
+  })
 })
