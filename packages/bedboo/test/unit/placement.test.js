@@ -93,7 +93,8 @@ describe('placement: bot._genericPlace, placeBlock, placeEntity over Bedrock cli
 
     // the next click sends the pending stop first; half: top → upper half of the side face
     await bot._genericPlace(bot.blockAt(new Vec3(2, G - 1, 0)), new Vec3(-1, 0, 0), { forceLook: true, half: 'top' })
-    assert.deepStrictEqual(names(), ['animate', 'start_item_use_on', 'inventory_transaction', 'stop_item_use_on', 'start_item_use_on', 'inventory_transaction'])
+    // (the given dirt, held without a selection, is announced meanwhile)
+    assert.deepStrictEqual(names().filter(name => name !== 'mob_equipment'), ['animate', 'start_item_use_on', 'inventory_transaction', 'stop_item_use_on', 'start_item_use_on', 'inventory_transaction'])
     const stop = client.sent('player_action')[1]
     assert.deepStrictEqual(stop.position, { x: 1, y: G, z: 0 }, 'stop: the block across the face')
     const second = client.sent('inventory_transaction')[1].transaction.transaction_data

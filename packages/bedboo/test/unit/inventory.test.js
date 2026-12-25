@@ -79,6 +79,23 @@ describe('inventory: packets → bot.inventory, held item', () => {
     assert.throws(() => bot.setQuickBarSlot(9))
   })
 
+  it('held item: one that lands in the selected slot is announced, once and only if no selection did it', async () => {
+    const { bot, client } = await joined()
+    const announced = () => client.sent('mob_equipment').map(({ item, selected_slot: slot }) => [slot, item.network_id])
+    const id = (name) => wireItem(bot, name, 1, 1).network_id
+    client.receive('inventory_content', inventoryContent(bot, {}))
+    await new Promise(resolve => setTimeout(resolve, 200))
+    client.clearSent()
+    client.receive('inventory_slot', { window_id: 'inventory', slot: 0, item: wireItem(bot, 'diamond_sword', 1, 500) })
+    await new Promise(resolve => setTimeout(resolve, 200))
+    assert.deepStrictEqual(announced(), [[0, id('diamond_sword')]], 'other players see an empty hand without it')
+    client.clearSent()
+    client.receive('inventory_slot', { window_id: 'inventory', slot: 3, item: wireItem(bot, 'stone', 5, 501) })
+    bot.setQuickBarSlot(3)
+    await new Promise(resolve => setTimeout(resolve, 200))
+    assert.deepStrictEqual(announced(), [[3, id('stone')]], 'the selection said so already')
+  })
+
   it('internalTest › heldItemChanged › via inventory_slot', async () => {
     const { bot, client } = await joined()
     const changed = new Promise(resolve => bot.once('heldItemChanged', resolve))

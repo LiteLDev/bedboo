@@ -10,6 +10,7 @@ const assert = require('assert')
 
 module.exports = inject
 
+const ANNOUNCE_MS = 100
 const QUICK_BAR_COUNT = 9
 const QUICK_BAR_START = 36
 
@@ -68,7 +69,9 @@ function inject (bot) {
   // the latest selection this client sent: a player_hotbar select the server built before it read it must not undo it
   // (the inventory plugin checks it)
   let selection = null
+  let announced = null
   function sendSelection (slot, { resend = false } = {}) {
+    announced = bot.heldItem?.type ?? null
     if (!resend) selection = { slot, at: Date.now() } // a resend keeps the time of the selection (a bounded window)
     bot._client.queue('mob_equipment', {
       runtime_entity_id: bot._bedrock.ids?.selfRuntimeId?.() ?? bot.entity?.runtimeId ?? 0n,
@@ -84,6 +87,19 @@ function inject (bot) {
       resend: () => { if (selection) sendSelection(selection.slot, { resend: true }) }
     }
   }
+
+  // an item that lands in (or leaves) the selected slot is held without a selection; other players see it only once the
+  // client says so. Not at once: a selection, a click or a placement that is under way comes first
+  let announcing = null
+  bot.on('heldItemChanged', () => {
+    if (announcing) return
+    announcing = setTimeout(() => {
+      announcing = null
+      if (bot.entity && bot.health > 0 && (bot.heldItem?.type ?? null) !== announced) sendSelection(bot.quickBarSlot, { resend: true })
+    }, ANNOUNCE_MS)
+    announcing.unref?.()
+  })
+  bot.once('end', () => clearTimeout(announcing))
 
   async function equipEmpty () {
     for (let i = 0; i < QUICK_BAR_COUNT; ++i) {
