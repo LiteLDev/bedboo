@@ -91,6 +91,23 @@ describe('recipes: crafting_data → prismarine-recipe Recipes', () => {
     assert.ok(red.length > 0 && red.every(r => r.result.metadata === 14))
   })
 
+  it('ingredient names with their metadata appended (1.26.70: minecraft:white_wool:0) resolve to the same recipes', () => {
+    const suffixed = structuredClone(packet)
+    let renamed = 0
+    const rename = (value) => {
+      if (!value || typeof value !== 'object') return
+      if (value.descriptor_type && typeof value.name === 'string') {
+        value.name += ':0'
+        renamed++
+      }
+      Object.values(value).forEach(rename)
+    }
+    rename(suffixed)
+    assert.ok(renamed > 0, 'the capture names ingredients')
+    assert.deepStrictEqual(recipes.parseBedrockRecipes(registry, suffixed).skipped, [])
+    assert.strictEqual(recipes.parseCraftingData(registry, suffixed).length, all.length)
+  })
+
   it('the Java-shaped bot.registry.recipes works with prismarine-recipe; find/match/limited crafting', () => {
     const { registry, packet } = setup()
     const bot = { registry, bedrock: { gameRules: { doLimitedCrafting: false } } }

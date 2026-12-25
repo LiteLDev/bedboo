@@ -111,7 +111,8 @@ function resolveIngredient (registry, desc, tags) {
     case 'name':
     case 'string_id_meta':
     case 'complex_alias':
-      item = registry.itemsByName[stripNamespace(desc.name)]
+      // 1.26.70 appends the metadata: minecraft:white_wool:0
+      item = registry.itemsByName[stripNamespace(desc.name).replace(/:\d+$/, '')]
       break
     case 'int_id_meta':
       item = registry.items[desc.network_id]

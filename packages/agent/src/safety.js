@@ -330,6 +330,9 @@ class Safety extends EventEmitter {
     // lava first
     const feet = bot.blockAt(bot.entity.position.floored())
     if (bot.entity.isInLava || world.isLava(feet)) { this.run('lava', () => this.escapeLava()); return }
+    // in bed its position is inside the block below: it is not suffocating, and must not dig itself out. Whatever hurts a
+    // sleeper wakes it up
+    if (bot.isSleeping) return
     // suffocating: gravel / sand fell into the head cell
     const head = bot.blockAt(bot.entity.position.offset(0, bot.entity.eyeHeight ?? 1.62, 0).floored())
     if (head && this.headInBlock() && head.diggable && !world.isProtected(bot, head.position) && !(this.headBlockedUntil > Date.now())) {
