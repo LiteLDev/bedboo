@@ -75,8 +75,8 @@ describe('core runtime: client, exports, registry', () => {
   })
 
   it('versions: every stable BDS family, resolveVersion (family / build / bedrock_ key), protocolFor', () => {
-    assert.deepStrictEqual(FAMILIES.map(f => [f.version, f.protocol]), [['1.26.40', 2168], ['1.26.45', 2169], ['1.26.51', 2193], ['1.26.60', 2225]])
-    assert.deepStrictEqual(FAMILIES.flatMap(f => f.bds), ['1.26.42.1', '1.26.43.1', '1.26.44.3', '1.26.45.1', '1.26.50.5', '1.26.51.1', '1.26.52.3', '1.26.60.6', '1.26.61.1', '1.26.62.1', '1.26.63.1'])
+    assert.deepStrictEqual(FAMILIES.map(f => [f.version, f.protocol]), [['1.26.40', 2168], ['1.26.45', 2169], ['1.26.51', 2193], ['1.26.60', 2225], ['1.26.70', 2259]])
+    assert.deepStrictEqual(FAMILIES.flatMap(f => f.bds), ['1.26.42.1', '1.26.43.1', '1.26.44.3', '1.26.45.1', '1.26.50.5', '1.26.51.1', '1.26.52.3', '1.26.60.6', '1.26.61.1', '1.26.62.1', '1.26.63.1', '1.26.71.1'])
     assert.strictEqual(resolveVersion('1.26.51'), '1.26.51')
     assert.strictEqual(resolveVersion('1.26.52.3'), '1.26.51')
     assert.strictEqual(resolveVersion('1.26.50.5'), '1.26.51')
