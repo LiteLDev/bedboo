@@ -141,6 +141,21 @@ describe('safety under combat guards', () => {
     assert.strictEqual(ae.enabled, true, 'the pause ends with the agent')
   })
 
+  it('asleep, with the head inside a block: it does not dig itself out of bed', () => {
+    const bot = fakeBot()
+    bot.blockAt = (p) => ({ name: 'dirt', position: p.floored(), boundingBox: 'block', diggable: true, shapes: [[0, 0, 0, 1, 1, 1]] })
+    const safety = new Safety(bot)
+    safety.enabled = true
+    const runs = []
+    safety.run = (type) => runs.push(type)
+    bot.isSleeping = true
+    safety.check()
+    assert.deepStrictEqual(runs, [])
+    bot.isSleeping = false
+    safety.check()
+    assert.deepStrictEqual(runs, ['suffocating'])
+  })
+
   it('suffocating in a block the client does not see yet (air going down out of the water): no fight starts', async () => {
     const bot = fakeBot()
     const safety = new Safety(bot)
