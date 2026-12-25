@@ -1,5 +1,5 @@
 diff --git a/index.d.ts b/index.d.ts
-index 81bf9373b3aa0fe0e3b970e744f5a04a3785bd8c..488883b3c82c48c159d8f7b5232c0cafe67ca480 100644
+index 81bf937..488883b 100644
 --- a/index.d.ts
 +++ b/index.d.ts
 @@ -14,6 +14,14 @@ declare module 'mineflayer-pathfinder' {
@@ -18,7 +18,7 @@ index 81bf9373b3aa0fe0e3b970e744f5a04a3785bd8c..488883b3c82c48c159d8f7b5232c0caf
  		readonly movements: Movements;
  
 diff --git a/index.js b/index.js
-index b38bd30c0c1babb4d7d3d396067ed828d9dc9f6a..19af155fde08616e5e27cd97ef2ac624c8939438 100644
+index b38bd30..cf20e8d 100644
 --- a/index.js
 +++ b/index.js
 @@ -9,11 +9,10 @@ const Lock = require('./lib/lock')
@@ -236,7 +236,7 @@ index b38bd30c0c1babb4d7d3d396067ed828d9dc9f6a..19af155fde08616e5e27cd97ef2ac624
      bot.emit('path_stop')
      fullStop()
    }
-@@ -416,6 +499,98 @@ function inject (bot) {
+@@ -416,6 +499,112 @@ function inject (bot) {
      }
    })
  
@@ -332,10 +332,24 @@ index b38bd30c0c1babb4d7d3d396067ed828d9dc9f6a..19af155fde08616e5e27cd97ef2ac624
 +    bot.pathfinder.refusedPlacements.clear()
 +  }
 +
++  // bedboo: a ladder's node is inside its plate, which sticks out from the wall: walking along that wall, the bot ran
++  // against the plate's side for good. Until it is in the ladder's column it aims at the free space in front of the plate
++  function besideLadder (node, p) {
++    const x = Math.floor(node.x)
++    const z = Math.floor(node.z)
++    if (Math.floor(p.x) === x && Math.floor(p.z) === z) return null
++    if (Math.hypot(x + 0.5 - p.x, z + 0.5 - p.z) > 1.6 || Math.abs(node.y - p.y) > 1.5) return null
++    const block = bot.blockAt(new Vec3(x, Math.floor(p.y + 0.01), z))
++    const shape = block && block.type === ladderId ? block.shapes[0] : null
++    if (!shape) return null
++    const inFront = (from, to) => to - from === 1 ? 0.5 : from === 0 ? to + 0.4 : from - 0.4
++    return { x: x + inFront(shape[0], shape[3]), z: z + inFront(shape[2], shape[5]) }
++  }
++
    function monitorMovement () {
      // Test freemotion
      if (stateMovements && stateMovements.allowFreeMotion && stateGoal && stateGoal.entity) {
-@@ -449,6 +624,13 @@ function inject (bot) {
+@@ -449,6 +638,13 @@ function inject (bot) {
      }
  
      if (bot.pathfinder.LOSWhenPlacingBlocks && returningPos) {
@@ -349,7 +363,7 @@ index b38bd30c0c1babb4d7d3d396067ed828d9dc9f6a..19af155fde08616e5e27cd97ef2ac624
        if (!moveToBlock(returningPos)) return
        returningPos = null
      }
-@@ -462,12 +644,16 @@ function inject (bot) {
+@@ -462,17 +658,27 @@ function inject (bot) {
              stateGoal = null
              fullStop()
            }
@@ -367,7 +381,18 @@ index b38bd30c0c1babb4d7d3d396067ed828d9dc9f6a..19af155fde08616e5e27cd97ef2ac624
          }
        }
      }
-@@ -515,18 +701,39 @@ function inject (bot) {
+ 
+     if (path.length === 0) {
++      // bedboo: a goal that moved resets the path without letting go of the keys: with no way to where it is now (a pig
++      // that fell off a cliff) the bot ran on in the last direction, and over the edge
++      if (stateGoal) {
++        bot.setControlState('forward', false)
++        bot.setControlState('sprint', false)
++      }
+       return
+     }
+ 
+@@ -515,18 +721,39 @@ function inject (bot) {
        if (!placing) {
          placing = true
          placingBlock = nextPoint.toPlace.shift()
@@ -409,7 +434,7 @@ index b38bd30c0c1babb4d7d3d396067ed828d9dc9f6a..19af155fde08616e5e27cd97ef2ac624
          })
          return
        }
-@@ -544,31 +751,10 @@ function inject (bot) {
+@@ -544,31 +771,10 @@ function inject (bot) {
          canPlace = placingBlock.y + 1 < bot.entity.position.y
        }
        if (canPlace) {
@@ -444,12 +469,33 @@ index b38bd30c0c1babb4d7d3d396067ed828d9dc9f6a..19af155fde08616e5e27cd97ef2ac624
        }
        return
      }
+@@ -604,11 +810,19 @@ function inject (bot) {
+       dz = nextPoint.z - p.z
+     }
+ 
++    const beside = besideLadder(nextPoint, p)
++    if (beside) {
++      dx = beside.x - p.x
++      dz = beside.z - p.z
++    }
++
+     bot.look(Math.atan2(-dx, -dz), 0)
+     bot.setControlState('forward', true)
+     bot.setControlState('jump', false)
+ 
+-    if (bot.entity.isInWater) {
++    if (beside) {
++      bot.setControlState('sprint', false)
++    } else if (bot.entity.isInWater) {
+       bot.setControlState('jump', true)
+       bot.setControlState('sprint', false)
+     } else if (stateMovements.allowSprinting && physics.canStraightLine(path, true)) {
 diff --git a/lib/bedrock.js b/lib/bedrock.js
 new file mode 100644
-index 0000000000000000000000000000000000000000..419ccc5f48514488e645e56c3ac7397cd01ec0a2
+index 0000000..6569658
 --- /dev/null
 +++ b/lib/bedrock.js
-@@ -0,0 +1,64 @@
+@@ -0,0 +1,71 @@
 +// bedboo (mineflayer-bedrock) patch, U15: helpers shared by index.js and lib/movements.js so the pathfinder works on
 +// Minecraft: Bedrock Edition (mineflayer-bedrock bots) without changing its behaviour on Java.
 +
@@ -505,6 +551,13 @@ index 0000000000000000000000000000000000000000..419ccc5f48514488e645e56c3ac7397c
 +  return true
 +}
 +
++/** Whether the leaf of the door the bot stands in is in its way when it walks out of that block in this direction. */
++function leafAhead (block, dir) {
++  return block.shapes.some(([x0, , z0, x1, , z1]) => dir.x !== 0
++    ? z1 - z0 > 0.5 && (dir.x > 0 ? x1 > 0.7 : x0 < 0.3)
++    : x1 - x0 > 0.5 && (dir.z > 0 ? z1 > 0.7 : z0 < 0.3))
++}
++
 +/**
 + * Whether the bot runs on a server-authoritative movement server (Bedrock): moving `bot.entity.position` client side
 + * (fullStop's recentring) is corrected by the server there instead of being accepted like on Java.
@@ -513,9 +566,9 @@ index 0000000000000000000000000000000000000000..419ccc5f48514488e645e56c3ac7397c
 +  return !!(bot._bedrock && bot._bedrock.physics)
 +}
 +
-+module.exports = { digTimeOf, idsOf, isOpenableName, isOpen, passableAlong, serverAuthoritativeMovement }
++module.exports = { digTimeOf, idsOf, isOpenableName, isOpen, leafAhead, passableAlong, serverAuthoritativeMovement }
 diff --git a/lib/goto.js b/lib/goto.js
-index 0b8b9de4e3459c896fda1485d4c71fb98704e720..f3391c9658df37353ae25dfbf77924e9ffa982a3 100644
+index 0b8b9de..f3391c9 100644
 --- a/lib/goto.js
 +++ b/lib/goto.js
 @@ -20,12 +20,16 @@ function goto (bot, goal) {
@@ -540,7 +593,7 @@ index 0b8b9de4e3459c896fda1485d4c71fb98704e720..f3391c9658df37353ae25dfbf77924e9
      }
  
 diff --git a/lib/interactable.json b/lib/interactable.json
-index ca4928c3515fa388e613aed9c8649ba864be9182..24b1db7541c78f7abe361cb2a54debe388a6045a 100644
+index ca4928c..24b1db7 100644
 --- a/lib/interactable.json
 +++ b/lib/interactable.json
 @@ -132,5 +132,161 @@
@@ -708,7 +761,7 @@ index ca4928c3515fa388e613aed9c8649ba864be9182..24b1db7541c78f7abe361cb2a54debe3
  ]
 \ No newline at end of file
 diff --git a/lib/movements.js b/lib/movements.js
-index a7e35053cde64e3cd32880af2aafa5f03e919ff8..36574ffb6374e15e133338fbcd163de913c5c59c 100644
+index a7e3505..31a24dc 100644
 --- a/lib/movements.js
 +++ b/lib/movements.js
 @@ -1,6 +1,6 @@
@@ -784,11 +837,18 @@ index a7e35053cde64e3cd32880af2aafa5f03e919ff8..36574ffb6374e15e133338fbcd163de9
      const laborCost = (1 + 3 * digTime / 1000) * this.digCost
      cost += laborCost
      return cost
-@@ -384,20 +397,26 @@ class Movements {
+@@ -384,23 +397,38 @@ class Movements {
        cost += this.placeCost // additional cost for placing a block
      }
  
 -    cost += this.safeOrBreak(blockB, toBreak)
++    // bedboo: the door the bot stands in may have been closed around it: upstream only looked at doors ahead
++    const own = this.getBlock(node, 0, 0, 0)
++    if (own.openable && own.shapes.length > 0 && bedrock.leafAhead(own, dir)) {
++      if (!this.canOpenDoors || own.isOpen) return
++      toPlace.push({ x: node.x, y: node.y, z: node.z, dx: 0, dy: 0, dz: 0, useOne: true })
++    }
++
 +    // Open fence gates (bedboo: and wooden doors — their upper half opens with the lower one; a door leaf that is
 +    // already clear of the way, open or closed, is walked past)
 +    const passesB = blockB.openable && blockB.shapes.length > 0 && bedrock.passableAlong(blockB, dir)
@@ -816,7 +876,12 @@ index a7e35053cde64e3cd32880af2aafa5f03e919ff8..36574ffb6374e15e133338fbcd163de9
    }
  
    getMoveDiagonal (node, dir, neighbors) {
-@@ -656,6 +675,13 @@ class Movements {
++    const own = this.getBlock(node, 0, 0, 0)
++    if (own.openable && own.shapes.length > 0) return // bedboo: out of a door straight ahead only
+     let cost = Math.SQRT2 // move cost
+     const toBreak = []
+ 
+@@ -656,6 +684,13 @@ class Movements {
      this.getMoveDown(node, neighbors)
      this.getMoveUp(node, neighbors)
  
@@ -831,7 +896,7 @@ index a7e35053cde64e3cd32880af2aafa5f03e919ff8..36574ffb6374e15e133338fbcd163de9
    }
  }
 diff --git a/lib/passableEntities.json b/lib/passableEntities.json
-index 641d5c8d918b8f8ee6c91fd0741c9dbdc97506fd..f0f8c2357ae0c19421a12212401491a310760fd7 100644
+index 641d5c8..f0f8c23 100644
 --- a/lib/passableEntities.json
 +++ b/lib/passableEntities.json
 @@ -26,5 +26,19 @@
@@ -855,3 +920,4 @@ index 641d5c8d918b8f8ee6c91fd0741c9dbdc97506fd..f0f8c2357ae0c19421a12212401491a3
 +  "ominous_item_spawner",
 +  "wither_skull_dangerous"
  ]
+\ No newline at end of file

@@ -214,6 +214,83 @@ describe('mineflayer-pathfinder patch (Bedrock)', () => {
     assert.ok(opened && opened.toPlace.length === 1 && opened.toPlace[0].useOne)
     assert.strictEqual(opened.remainingBlocks, 0)
   })
+
+  it('a door that was closed around the bot is opened when its leaf is in the way out, never left diagonally', async () => {
+    const { bot } = await spawned()
+    bot.loadPlugin(require('mineflayer-pathfinder').pathfinder)
+    const fill = withOverlay(bot)
+    const g = -60
+    // the closed leaf lies along x, at the north edge of the bot's own block
+    for (const upper of [0, 1]) fill(0, g + upper, 0, 0, g + upper, 0, 'wooden_door', { 'minecraft:cardinal_direction': 'west', upper_block_bit: upper, open_bit: 0, door_hinge_bit: 0 })
+    const node = { x: 0, y: g, z: 0, remainingBlocks: 0 }
+    const move = (name, dir, options = {}) => {
+      const out = []
+      Object.assign(new Movements(bot), { canOpenDoors: true, canDig: false, ...options })[name](node, dir, out)
+      return out[0]
+    }
+    assert.deepStrictEqual(move('getMoveForward', { x: 0, z: -1 }).toPlace.map(p => [p.x, p.y, p.z, !!p.useOne]), [[0, g, 0, true]])
+    assert.deepStrictEqual(move('getMoveForward', { x: 0, z: 1 }).toPlace, [], 'away from the leaf: just out')
+    assert.ok(!move('getMoveForward', { x: 0, z: -1 }, { canOpenDoors: false }))
+    assert.ok(!move('getMoveDiagonal', { x: 1, z: 1 }))
+  })
+})
+
+describe('mineflayer-pathfinder: walking', () => {
+  const { pathfinder, Movements, goals } = require('mineflayer-pathfinder')
+  const g = -60
+
+  async function walker () {
+    const created = await spawned()
+    const { bot } = created
+    bot.game.gameMode = 'survival'
+    bot.loadPlugin(pathfinder)
+    bot.pathfinder.setMovements(Object.assign(new Movements(bot), { canDig: false, allowParkour: false, allow1by1towers: false, scafoldingBlocks: [] }))
+    const ticks = async (max, until = () => false) => {
+      for (let i = 1; i <= max; i++) {
+        created.tick(1)
+        await new Promise((resolve) => setImmediate(resolve))
+        if (until()) return i
+      }
+      return max
+    }
+    return { ...created, fill: withOverlay(bot), ticks }
+  }
+
+  it('a dynamic goal that moves out of reach: the keys are let go, the bot does not run on (over an edge)', async () => {
+    const { bot, ticks } = await walker()
+    let target = new Vec3(20, g, 0)
+    let moved = false
+    // what GoalFollow is to an entity
+    const goal = Object.assign(new goals.GoalNear(0, 0, 0, 1), {
+      heuristic: (node) => Math.abs(node.x - target.x) + Math.abs(node.z - target.z),
+      isEnd: (node) => !moved && node.x === target.x && node.z === target.z,
+      hasChanged: () => { const was = moved && !goal.told; if (was) goal.told = true; return was },
+      isValid: () => true
+    })
+    bot.pathfinder.setGoal(goal, true)
+    await ticks(40, () => bot.entity.position.x > 3)
+    assert.ok(bot.getControlState('forward'), 'on its way')
+    // right below where it is now: nothing gets it any closer
+    target = bot.entity.position.floored().offset(0, -20, 0)
+    moved = true
+    await ticks(30, () => goal.told)
+    await ticks(3)
+    assert.strictEqual(bot.getControlState('forward'), false)
+    bot.pathfinder.setGoal(null)
+  })
+
+  it('a ladder reached along its wall is entered from the front, not run against from the side', async () => {
+    const { bot, fill, ticks } = await walker()
+    // a wall north of the bot's lane, a ladder on it to a ledge
+    fill(-3, g, -1, 8, g + 3, -1, 'stone')
+    fill(4, g, 0, 4, g + 3, 0, 'ladder', { facing_direction: 3 })
+    const goal = new goals.GoalBlock(4, g + 4, -1)
+    bot.entity.position = new Vec3(0.5, g, 0.3)
+    bot.pathfinder.setGoal(goal)
+    const took = await ticks(300, () => goal.isEnd(bot.entity.position.floored()))
+    assert.ok(took < 300, `still at ${bot.entity.position}`)
+    bot.pathfinder.setGoal(null)
+  })
 })
 
 describe('mineflayer-pathfinder: a failed equip / placement never hangs the path', () => {
