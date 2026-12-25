@@ -211,7 +211,14 @@ function inject (bot) {
 
     activateItem()
 
-    await withTimeout(eatingTask.promise, CONSUME_TIMEOUT)
+    const task = eatingTask
+    try {
+      await withTimeout(task.promise, CONSUME_TIMEOUT)
+    } catch (err) {
+      // unless another consume() took over: a meal that failed is over, or it slows the bot down for good
+      if (task === eatingTask && bot.usingHeldItem) deactivateItem()
+      throw err
+    }
   }
 
   function raiseShield (on) {
